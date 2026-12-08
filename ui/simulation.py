@@ -1,10 +1,11 @@
-
 import gi
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
 from ui.parameter_panel import create_parameter_panel
+from logic.scoring import calculate_score
+from graphics.scene import draw_scene
 
 
 def create_simulation_page(stack):
@@ -40,19 +41,47 @@ def create_simulation_page(stack):
     )
     keterangan.set_line_wrap(True)
 
-    # Label untuk melihat hasil callback
+    # Membuat area untuk menggambar scene
+    area_gambar = Gtk.DrawingArea()
+    area_gambar.set_size_request(900, 360)
+    area_gambar.set_hexpand(True)
+
+    # Fungsi untuk menggambar scene
+    def on_draw(area, ctx):
+
+        ukuran = area.get_allocation()
+
+        draw_scene(
+            ctx,
+            ukuran.width,
+            ukuran.height
+        )
+
+        return False
+
+    area_gambar.connect("draw", on_draw)
+
+    # Frame visualisasi
+    frame_scene = Gtk.Frame(label="Visualisasi Kondisi Lereng")
+    frame_scene.add(area_gambar)
+
+    # Label hasil simulasi
     hasil_label = Gtk.Label(
         label="Nilai parameter akan ditampilkan di sini."
     )
     hasil_label.set_halign(Gtk.Align.START)
+    hasil_label.set_line_wrap(True)
 
-    # Fungsi untuk menerima perubahan parameter
+    # Fungsi menerima perubahan parameter
     def on_parameter_changed(values):
 
         print("Parameter terbaru:", values)
 
+        skor = calculate_score(values)
+
         hasil_label.set_text(
-            f"Nilai parameter: {values}"
+            f"Nilai parameter: {values}\n"
+            f"Skor simulasi: {skor}"
         )
 
     # Membuat panel parameter
@@ -60,15 +89,24 @@ def create_simulation_page(stack):
         on_parameter_changed
     )
 
-    # Memasukkan panel ke dalam Frame
-    frame = Gtk.Frame(label="Pengaturan Parameter")
-    frame.add(parameter_panel)
+    # Frame pengaturan parameter
+    frame_parameter = Gtk.Frame(label="Pengaturan Parameter")
+    frame_parameter.add(parameter_panel)
 
-    # Menampilkan seluruh komponen
+    # Menampilkan komponen ke halaman
     halaman.pack_start(tombol_kembali, False, False, 0)
     halaman.pack_start(judul, False, False, 5)
     halaman.pack_start(keterangan, False, False, 5)
-    halaman.pack_start(frame, False, False, 5)
+    halaman.pack_start(frame_scene, False, False, 5)
+    halaman.pack_start(frame_parameter, False, False, 5)
     halaman.pack_start(hasil_label, False, False, 5)
 
-    return halaman
+    # Membuat halaman bisa di-scroll
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_policy(
+        Gtk.PolicyType.AUTOMATIC,
+        Gtk.PolicyType.AUTOMATIC
+    )
+    scroll.add(halaman)
+
+    return scroll

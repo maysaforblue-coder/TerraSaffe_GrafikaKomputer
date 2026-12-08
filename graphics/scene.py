@@ -435,3 +435,94 @@ def draw_scene(ctx, width, height, values=None):
     ctx.scale(width / 1000.0, height / 600.0)
     _SCENE.render(ctx, state)
     ctx.restore()
+
+class SceneAnimator:
+    """Mengelola animasi bertahap (lerp) dan gerakan hujan/lereng berbasis parameter."""
+
+    def __init__(self, initial_values=None):
+        base = {
+            "kedalaman_tanah": 3.0,
+            "curah_hujan": 3.0,
+            "kemiringan_lereng": 3.0,
+            "jenis_tanah": 3.0,
+            "penggunaan_lahan": 3.0,
+            "geser": 0.0,
+        }
+        if initial_values:
+            for k in ("kedalaman_tanah", "curah_hujan", "kemiringan_lereng", "jenis_tanah", "penggunaan_lahan"):
+                if k in initial_values:
+                    base[k] = float(initial_values[k])
+
+        self.cur = dict(base)
+        self.dst = dict(base)
+        self.rain_phase = 0.0
+        self.extra = {}
+
+    def set_targets(self, values: dict, score: float = 0.0):
+        for k in ("kedalaman_tanah", "curah_hujan", "kemiringan_lereng", "jenis_tanah", "penggunaan_lahan"):
+            if k in values:
+                self.dst[k] = float(max(1, min(5, values[k])))
+        for idx_key in ("jenis_tanah_index", "penggunaan_lahan_index"):
+            if idx_key in values:
+                self.extra[idx_key] = values[idx_key]
+
+        # Efek pergeseran/longsor meningkat saat skor risiko tinggi
+        self.dst["geser"] = max(0.0, min(1.0, (float(score) - 3.6) / 1.4))
+
+    def reset(self, values=None):
+        self.set_targets(values or {"kedalaman_tanah": 3, "curah_hujan": 3, "kemiringan_lereng": 3, "jenis_tanah": 3, "penggunaan_lahan": 3}, 0.0)
+        self.cur = dict(self.dst)
+        self.cur["geser"] = 0.0
+        self.rain_phase = 0.0
+
+    def step(self, dt: float = 1.0 / 30.0):
+        speed = min(1.0, dt * 5.0)
+        for key in ("kedalaman_tanah", "curah_hujan", "kemiringan_lereng", "jenis_tanah", "penggunaan_lahan", "geser"):
+            self.cur[key] += (self.dst[key] - self.cur[key]) * speed
+
+        # Gerakan hujan kontinu sesuai tingkat curah hujan
+        rain_speed = 45.0 + max(0.0, self.cur["curah_hujan"] - 1.0) * 55.0
+        self.rain_phase = (self.rain_phase + rain_speed * dt) % 245.0
+
+    def draw(self, ctx, width, height):
+        if width <= 0 or height <= 0:
+            return
+
+        state = {
+            "kedalaman_tanah": max(1, min(5, int(round(self.cur["kedalaman_tanah"])))),
+            "curah_hujan": max(1, min(5, int(round(self.cur["curah_hujan"])))),
+            "kemiringan_lereng": max(1, min(5, int(round(self.cur["kemiringan_lereng"])))),
+            "jenis_tanah": max(1, min(5, int(round(self.cur["jenis_tanah"])))),
+            "penggunaan_lahan": max(1, min(5, int(round(self.cur["penggunaan_lahan"])))),
+        }
+        state.update(self.extra)
+
+        ctx.save()
+        ctx.scale(width / 1000.0, height / 600.0)
+
+        # Pergeseran/ketidakstabilan lereng halus saat skor tinggi
+        slide_x = self.cur["geser"] * 24.0
+        slide_y = self.cur["geser"] * 18.0
+        ctx.save()
+        ctx.translate(slide_x, slide_y)
+        _SCENE.render(ctx, state)
+        ctx.restore()
+
+        # Lapisan butiran hujan animasi kontinu
+        if self.cur["curah_hujan"] > 1.15:
+            drops = int(18 + (self.cur["curah_hujan"] - 1.0) * 20)
+            ctx.set_line_width(2.0)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for i in range(drops):
+                x = (i * 97 + 23) % 1000
+                y = 118 + ((i * 43 + self.rain_phase) % 245)
+                ctx.save()
+                ctx.translate(x, y)
+                ctx.rotate(-0.16)
+                ctx.set_source_rgba(0.32, 0.56, 0.72, 0.55)
+                ctx.move_to(0, 0)
+                ctx.line_to(-4, 16)
+                ctx.stroke()
+                ctx.restore()
+
+        ctx.restore()

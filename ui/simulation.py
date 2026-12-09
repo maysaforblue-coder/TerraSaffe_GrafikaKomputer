@@ -160,17 +160,9 @@ def create_simulation_page(stack):
 
         values.update(new_values)
 
-        # Perbarui visualisasi parameter secara langsung, tetapi jangan
-        # jalankan animasi longsor sebelum tombol simulasi ditekan.
-        preview_score = calculate_score(values)
-        preview_risk = classify_risk(preview_score)
-        animator.set_targets(
-            values,
-            preview_score,
-            preview_risk,
-            enable_landslide=False,
-            mitigation_mode="none",  # BAGIANNYA MAYSA: Reset mode mitigasi saat parameter berubah
-        )
+        # Hentikan animasi dan jangan ubah target visualisasi saat pengguna
+        # masih memilih parameter. Scene tetap pada kondisi terakhirnya.
+        animator.pause()
 
         has_run = False
         base_score = None

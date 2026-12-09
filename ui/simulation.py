@@ -98,7 +98,8 @@ def create_simulation_page(stack):
     )
 
     scene = Gtk.DrawingArea()
-    scene.set_size_request(680, 450)
+    scene.set_size_request(700, 420)
+    scene.set_valign(Gtk.Align.CENTER)
 
     scene.connect(
         "draw",
@@ -112,7 +113,7 @@ def create_simulation_page(stack):
         )[1],
     )
 
-    left.pack_start(scene, True, True, 0)
+    left.pack_start(scene, False, False, 0)
     content.pack_start(left, True, True, 0)
 
     # Panel kanan

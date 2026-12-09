@@ -59,7 +59,15 @@ class TerraSafeApp(Gtk.Application):
 
         window = Gtk.ApplicationWindow(application=self)
         window.set_title("TerraSafe | Simulasi Lingkungan Lereng")
-        window.set_default_size(1280, 820)
+
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            win_w = min(1152, int(screen.get_width() * 0.85))
+            win_h = min(680, int(screen.get_height() * 0.85))
+        else:
+            win_w, win_h = 1152, 680
+
+        window.set_default_size(max(960, win_w), max(600, win_h))
         window.set_position(Gtk.WindowPosition.CENTER)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)

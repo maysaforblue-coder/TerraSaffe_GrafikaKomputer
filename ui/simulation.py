@@ -1,10 +1,10 @@
+
 import gi
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
 
 from ui.parameter_panel import create_parameter_panel
-# BAGIANNYA MAYSA: Import panel mitigasi & logika mitigasi
 from ui.mitigation_panel import create_mitigation_panel
 from logic.parameters import get_default_values
 from logic.scoring import calculate_score, classify_risk
@@ -71,7 +71,6 @@ def create_simulation_page(stack):
 
     base_score = None
     active_score = None
-    # BAGIANNYA MAYSA: Menyimpan mode mitigasi yang sedang diterapkan
     applied_mitigation_mode = MITIGATION_NONE
     has_run = False
 
@@ -144,7 +143,7 @@ def create_simulation_page(stack):
         0
     )
 
-    # BAGIANNYA MAYSA: Tombol untuk membuka panel mitigasi setelah simulasi dijalankan
+    # Tombol membuka panel mitigasi
     open_mitigation_btn = Gtk.Button(label="Mitigasi")
     open_mitigation_btn.get_style_context().add_class(
         "secondary-btn"
@@ -160,22 +159,21 @@ def create_simulation_page(stack):
 
         values.update(new_values)
 
-        # Perbarui visualisasi parameter secara langsung, tetapi jangan
-        # jalankan animasi longsor sebelum tombol simulasi ditekan.
         preview_score = calculate_score(values)
         preview_risk = classify_risk(preview_score)
+
         animator.set_targets(
             values,
             preview_score,
             preview_risk,
             enable_landslide=False,
-            mitigation_mode="none",  # BAGIANNYA MAYSA: Reset mode mitigasi saat parameter berubah
+            mitigation_mode="none",
         )
 
         has_run = False
         base_score = None
         active_score = None
-        applied_mitigation_mode = MITIGATION_NONE  # BAGIANNYA MAYSA
+        applied_mitigation_mode = MITIGATION_NONE
 
         open_mitigation_btn.set_sensitive(False)
         score_lbl.set_text("—")
@@ -205,7 +203,7 @@ def create_simulation_page(stack):
 
         base_score = calculate_score(values)
         active_score = base_score
-        applied_mitigation_mode = MITIGATION_NONE  # BAGIANNYA MAYSA
+        applied_mitigation_mode = MITIGATION_NONE
         has_run = True
 
         score_lbl.set_text(
@@ -226,7 +224,7 @@ def create_simulation_page(stack):
             active_score,
             risk,
             enable_landslide=True,
-            mitigation_mode=applied_mitigation_mode,  # BAGIANNYA MAYSA
+            mitigation_mode=applied_mitigation_mode,
         )
 
     run_btn.connect("clicked", on_run)
@@ -245,7 +243,7 @@ def create_simulation_page(stack):
         0
     )
 
-    # BAGIANNYA MAYSA: Container panel mitigasi (awalnya disembunyikan)
+    # Container panel mitigasi
     mitigation_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
         spacing=12
@@ -254,7 +252,7 @@ def create_simulation_page(stack):
     mitigation_box.set_no_show_all(True)
     mitigation_box.hide()
 
-    # BAGIANNYA MAYSA: Handler saat tombol Jalankan Mitigasi ditekan
+    # Handler saat tombol Jalankan Mitigasi ditekan
     def on_apply_mitigation(selected_mode):
         nonlocal active_score
         nonlocal applied_mitigation_mode
@@ -301,13 +299,13 @@ def create_simulation_page(stack):
             mitigation_mode=applied_mitigation_mode,
         )
 
-    # BAGIANNYA MAYSA: Kembali dari panel mitigasi ke panel parameter
+    # Kembali dari panel mitigasi ke panel parameter
     def on_back_to_params():
         mitigation_box.hide()
         param_box.set_visible(True)
         param_box.show_all()
 
-    # BAGIANNYA MAYSA: Membuat widget panel mitigasi dan memasukkannya ke mitigation_box
+    # Membuat widget panel mitigasi
     mitigation_panel = create_mitigation_panel(
         on_apply_mitigation,
         on_back_to_params
@@ -320,7 +318,7 @@ def create_simulation_page(stack):
         0
     )
 
-    # BAGIANNYA MAYSA: Membuka panel mitigasi saat tombol Mitigasi diklik
+    # Membuka panel mitigasi
     def on_open_mitigation(_btn):
         if not has_run:
             return
@@ -340,7 +338,7 @@ def create_simulation_page(stack):
 
     # Menampilkan panel kanan
     right.pack_start(param_box, False, False, 0)
-    right.pack_start(mitigation_box, False, False, 0)  # BAGIANNYA MAYSA
+    right.pack_start(mitigation_box, False, False, 0)
 
     right.pack_start(
         make_label("SKOR SIMULASI", "panel-title"),

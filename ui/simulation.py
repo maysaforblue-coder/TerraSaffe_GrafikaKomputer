@@ -1,3 +1,4 @@
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -6,7 +7,7 @@ from gi.repository import Gtk, GLib
 from ui.parameter_panel import create_parameter_panel
 from ui.mitigation_panel import create_mitigation_panel
 from logic.parameters import get_default_values
-from logic.scoring import calculate_score
+from logic.scoring import calculate_score, classify_risk
 from logic.mitigation import MITIGATION_NONE, apply_mitigation
 from graphics.scene import SceneAnimator
 
@@ -14,165 +15,329 @@ from graphics.scene import SceneAnimator
 def make_label(text, style=None):
     lbl = Gtk.Label(label=text)
     lbl.set_xalign(0)
+
     if style:
         lbl.get_style_context().add_class(style)
+
     return lbl
 
 
 def create_simulation_page(stack):
-    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    outer = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=0
+    )
+
     scroll = Gtk.ScrolledWindow()
-    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    scroll.set_policy(
+        Gtk.PolicyType.NEVER,
+        Gtk.PolicyType.AUTOMATIC
+    )
     outer.pack_start(scroll, True, True, 0)
 
-    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+    page = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=14
+    )
     page.get_style_context().add_class("page")
     scroll.add(page)
 
-    top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+    # Tombol kembali
+    top = Gtk.Box(
+        orientation=Gtk.Orientation.HORIZONTAL,
+        spacing=12
+    )
+
     back = Gtk.Button(label="← Beranda")
     back.get_style_context().add_class("secondary-btn")
-    back.connect("clicked", lambda _b: stack.set_visible_child_name("home"))
+    back.connect(
+        "clicked",
+        lambda _b: stack.set_visible_child_name("home")
+    )
+
     top.pack_start(back, False, False, 0)
     page.pack_start(top, False, False, 0)
 
-    page.pack_start(make_label("Simulasi Kondisi Lingkungan", "heading"), False, False, 0)
+    page.pack_start(
+        make_label("Simulasi Kondisi Lingkungan", "heading"),
+        False,
+        False,
+        0
+    )
 
+    # Nilai awal parameter
     values = get_default_values()
     displayed = dict(values)
+
     base_score = None
     active_score = None
     applied_mitigation_mode = MITIGATION_NONE
     has_run = False
+
     animator = SceneAnimator(displayed)
 
-    content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+    content = Gtk.Box(
+        orientation=Gtk.Orientation.HORIZONTAL,
+        spacing=16
+    )
     page.pack_start(content, True, True, 0)
 
-    # Kiri: Visualisasi Lereng (tetap tampil)
-    left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    # Panel kiri: Visualisasi lereng
+    left = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=10
+    )
     left.get_style_context().add_class("panel")
-    left.pack_start(make_label("VISUALISASI LERENG", "panel-title"), False, False, 0)
+
+    left.pack_start(
+        make_label("VISUALISASI LERENG", "panel-title"),
+        False,
+        False,
+        0
+    )
 
     scene = Gtk.DrawingArea()
     scene.set_size_request(680, 450)
+
     scene.connect(
         "draw",
         lambda area, ctx: (
-            animator.draw(ctx, area.get_allocated_width(), area.get_allocated_height()),
+            animator.draw(
+                ctx,
+                area.get_allocated_width(),
+                area.get_allocated_height()
+            ),
             False,
         )[1],
     )
+
     left.pack_start(scene, True, True, 0)
     content.pack_start(left, True, True, 0)
 
-    # Kanan: panel parameter & panel mitigasi bergantian, skor tetap di tempat
-    right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    # Panel kanan
+    right = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=12
+    )
     right.set_size_request(380, -1)
     right.get_style_context().add_class("panel")
 
     score_lbl = make_label("—", "metric-value")
-    status_lbl = make_label("Jalankan simulasi untuk melihat skor.", "muted")
+
+    status_lbl = make_label(
+        "Jalankan simulasi untuk melihat skor.",
+        "muted"
+    )
     status_lbl.set_line_wrap(True)
 
-    param_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-    param_box.pack_start(make_label("PARAMETER LINGKUNGAN", "panel-title"), False, False, 0)
+    # Panel parameter
+    param_box = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=12
+    )
+
+    param_box.pack_start(
+        make_label("PARAMETER LINGKUNGAN", "panel-title"),
+        False,
+        False,
+        0
+    )
 
     open_mitigation_btn = Gtk.Button(label="Mitigasi")
-    open_mitigation_btn.get_style_context().add_class("secondary-btn")
+    open_mitigation_btn.get_style_context().add_class(
+        "secondary-btn"
+    )
     open_mitigation_btn.set_sensitive(False)
 
+    # Callback perubahan parameter
     def on_param_change(new_values):
-        nonlocal has_run, base_score, active_score, applied_mitigation_mode
+        nonlocal has_run
+        nonlocal base_score
+        nonlocal active_score
+        nonlocal applied_mitigation_mode
+
         values.update(new_values)
+
         has_run = False
         base_score = None
         active_score = None
         applied_mitigation_mode = MITIGATION_NONE
+
         open_mitigation_btn.set_sensitive(False)
         score_lbl.set_text("—")
-        status_lbl.set_text("Parameter berubah. Klik Jalankan Simulasi.")
+        status_lbl.set_text(
+            "Parameter berubah. Klik Jalankan Simulasi."
+        )
 
-    param_box.pack_start(create_parameter_panel(on_param_change, values), False, False, 0)
+    param_box.pack_start(
+        create_parameter_panel(on_param_change, values),
+        False,
+        False,
+        0
+    )
 
+    # Tombol menjalankan simulasi
     run_btn = Gtk.Button(label="Jalankan Simulasi")
     run_btn.get_style_context().add_class("primary-btn")
 
     def on_run(_btn):
-        nonlocal base_score, active_score, applied_mitigation_mode, has_run
+        nonlocal base_score
+        nonlocal active_score
+        nonlocal applied_mitigation_mode
+        nonlocal has_run
+
         displayed.clear()
         displayed.update(values)
+
         base_score = calculate_score(values)
         active_score = base_score
         applied_mitigation_mode = MITIGATION_NONE
         has_run = True
-        score_lbl.set_text(f"{active_score:.2f} / 5.00")
-        status_lbl.set_text("Simulasi awal dijalankan.")
+
+        score_lbl.set_text(
+            f"{active_score:.2f} / 5.00"
+        )
+
+        risk = classify_risk(active_score)
+
+        status_lbl.set_text(
+            f"Simulasi awal dijalankan.\n"
+            f"Tingkat Kerawanan: {risk}"
+        )
+
         open_mitigation_btn.set_sensitive(True)
+
         animator.set_targets(displayed, active_score)
 
     run_btn.connect("clicked", on_run)
-    param_box.pack_start(run_btn, False, False, 0)
-    param_box.pack_start(open_mitigation_btn, False, False, 0)
 
-    mitigation_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    param_box.pack_start(
+        run_btn,
+        False,
+        False,
+        0
+    )
+
+    param_box.pack_start(
+        open_mitigation_btn,
+        False,
+        False,
+        0
+    )
+
+    # Panel mitigasi
+    mitigation_box = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=12
+    )
+
     mitigation_box.set_no_show_all(True)
     mitigation_box.hide()
 
+    # Menerapkan mitigasi
     def on_apply_mitigation(selected_mode):
-        nonlocal active_score, applied_mitigation_mode
+        nonlocal active_score
+        nonlocal applied_mitigation_mode
+
         if not has_run or base_score is None:
             return
-        result = apply_mitigation(values, base_score, selected_mode)
+
+        result = apply_mitigation(
+            values,
+            base_score,
+            selected_mode
+        )
+
         applied_mitigation_mode = result["mode"]
         active_score = result["score"]
+
         displayed.clear()
         displayed.update(result["values"])
-        score_lbl.set_text(f"{active_score:.2f} / 5.00")
+
+        score_lbl.set_text(
+            f"{active_score:.2f} / 5.00"
+        )
+
+        risk = classify_risk(active_score)
 
         if result["delta"] < 0:
             status_lbl.set_text(
-                f"Mitigasi diterapkan: skor turun dari {base_score:.2f} menjadi {active_score:.2f}."
+                f"Mitigasi diterapkan: skor turun dari "
+                f"{base_score:.2f} menjadi {active_score:.2f}.\n"
+                f"Tingkat Kerawanan: {risk}"
             )
         else:
             status_lbl.set_text(
-                f"Mitigasi diterapkan: skor tetap di {active_score:.2f} (kondisi sudah rendah/aman)."
+                f"Mitigasi diterapkan: skor tetap di "
+                f"{active_score:.2f}.\n"
+                f"Tingkat Kerawanan: {risk}"
             )
 
         animator.set_targets(displayed, active_score)
 
+    # Kembali ke panel parameter
     def on_back_to_params():
         mitigation_box.hide()
         param_box.set_visible(True)
         param_box.show_all()
 
-    mitigation_panel = create_mitigation_panel(on_apply_mitigation, on_back_to_params)
-    mitigation_box.pack_start(mitigation_panel, False, False, 0)
+    mitigation_panel = create_mitigation_panel(
+        on_apply_mitigation,
+        on_back_to_params
+    )
 
+    mitigation_box.pack_start(
+        mitigation_panel,
+        False,
+        False,
+        0
+    )
+
+    # Membuka panel mitigasi
     def on_open_mitigation(_btn):
         if not has_run:
             return
-        mitigation_panel.set_selected_mode(applied_mitigation_mode)
+
+        mitigation_panel.set_selected_mode(
+            applied_mitigation_mode
+        )
+
         param_box.hide()
         mitigation_box.set_visible(True)
         mitigation_panel.show_all()
 
-    open_mitigation_btn.connect("clicked", on_open_mitigation)
+    open_mitigation_btn.connect(
+        "clicked",
+        on_open_mitigation
+    )
 
+    # Menampilkan panel kanan
     right.pack_start(param_box, False, False, 0)
     right.pack_start(mitigation_box, False, False, 0)
-    right.pack_start(make_label("SKOR SIMULASI", "panel-title"), False, False, 0)
+
+    right.pack_start(
+        make_label("SKOR SIMULASI", "panel-title"),
+        False,
+        False,
+        0
+    )
+
     right.pack_start(score_lbl, False, False, 0)
     right.pack_start(status_lbl, False, False, 0)
 
     content.pack_start(right, False, False, 0)
 
+    # Animasi visualisasi
     def on_tick():
         animator.step(1.0 / 30.0)
         scene.queue_draw()
         return True
 
     timer_id = GLib.timeout_add(33, on_tick)
-    outer.connect("destroy", lambda _w: GLib.source_remove(timer_id))
+
+    outer.connect(
+        "destroy",
+        lambda _w: GLib.source_remove(timer_id)
+    )
 
     return outer

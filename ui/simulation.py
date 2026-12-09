@@ -251,8 +251,6 @@ def create_simulation_page(stack):
         spacing=12
     )
 
-    mitigation_box.set_no_show_all(True)
-    mitigation_box.hide()
 
     # BAGIANNYA MAYSA: Handler saat tombol Jalankan Mitigasi ditekan
     def on_apply_mitigation(selected_mode):
@@ -303,8 +301,8 @@ def create_simulation_page(stack):
 
     # BAGIANNYA MAYSA: Kembali dari panel mitigasi ke panel parameter
     def on_back_to_params():
-        mitigation_box.hide()
-        param_box.set_visible(True)
+        # Kembali menampilkan pengaturan lima parameter.
+        right_stack.set_visible_child_name("parameters")
         param_box.show_all()
 
     # BAGIANNYA MAYSA: Membuat widget panel mitigasi dan memasukkannya ke mitigation_box
@@ -329,8 +327,8 @@ def create_simulation_page(stack):
             applied_mitigation_mode
         )
 
-        param_box.hide()
-        mitigation_box.set_visible(True)
+        # Berpindah halaman di dalam panel kanan tanpa mengosongkan panel.
+        right_stack.set_visible_child_name("mitigasi")
         mitigation_panel.show_all()
 
     open_mitigation_btn.connect(
@@ -338,9 +336,16 @@ def create_simulation_page(stack):
         on_open_mitigation
     )
 
-    # Menampilkan panel kanan
-    right.pack_start(param_box, False, False, 0)
-    right.pack_start(mitigation_box, False, False, 0)  # BAGIANNYA MAYSA
+    # Panel kanan memakai Gtk.Stack agar halaman parameter dan mitigasi
+    # bergantian tampil dengan benar. Bagian skor tetap berada di bawahnya.
+    right_stack = Gtk.Stack()
+    right_stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+    right_stack.set_transition_duration(180)
+    right_stack.add_named(param_box, "parameters")
+    right_stack.add_named(mitigation_box, "mitigasi")
+    right_stack.set_visible_child_name("parameters")
+
+    right.pack_start(right_stack, False, False, 0)
 
     right.pack_start(
         make_label("SKOR SIMULASI", "panel-title"),

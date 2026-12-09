@@ -92,6 +92,7 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
     label_total = Gtk.Label()
     label_total.set_xalign(0)
     label_total.set_line_wrap(True)
+    label_total.get_style_context().add_class("muted")
 
     panel.pack_start(
         label_total,

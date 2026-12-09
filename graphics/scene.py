@@ -128,25 +128,36 @@ def _draw_land_use(ctx, land_score, land_index, surf_y, flow):
 
 
 def _draw_rain(ctx, rain_level, phase, active):
+    """Menggambar hujan yang tersebar dari batas atas hingga bawah area langit."""
     if not active:
         return
+
     level = max(1.0, min(5.0, float(rain_level)))
-    count = int(16 + (level - 1.0) * 32)
-    length = 11.0 + (level - 1.0) * 4.0
+    count = int(34 + (level - 1.0) * 27)
+    length = 13.0 + (level - 1.0) * 3.5
+    opacity = min(0.88, 0.38 + (level - 1.0) * 0.12)
+
+    # Posisi awal tetes hujan disebar merata dari y=0 sampai y=600.
+    # Jadi hujan sudah muncul dari batas paling atas area visualisasi.
+    vertical_spacing = 600.0 / count
+
     ctx.save()
-    ctx.set_line_width(1.3 + (level - 1.0) * 0.45)
+    ctx.set_line_width(1.5 + (level - 1.0) * 0.35)
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_source_rgba(0.25, 0.51, 0.76, opacity)
+
     for i in range(count):
-        x = (i * 137 + 19 + int(phase * 0.25)) % 1000
-        y = (i * 73 + int(phase)) % 600
+        x = (i * 137.0 + 19.0 + phase * 0.25) % 1000.0
+        y = (i * vertical_spacing + phase) % 600.0
+
         ctx.save()
         ctx.translate(x, y)
-        ctx.rotate(-0.18 - (level - 1.0) * 0.03)
-        ctx.set_source_rgba(0.28, 0.54, 0.76, min(0.85, 0.25 + (level - 1.0) * 0.14))
+        ctx.rotate(-0.18 - (level - 1.0) * 0.025)
         ctx.move_to(0, 0)
-        ctx.line_to(-3, length + (i % 3))
+        ctx.line_to(-3.5, length + (i % 4))
         ctx.stroke()
         ctx.restore()
+
     ctx.restore()
 
 
@@ -176,15 +187,15 @@ def _draw_cloud(ctx, x, y, scale=1.0):
     ctx.restore()
 
 
-def _draw_clouds(ctx, phase):
-    """Awan bergerak perlahan dan berulang, terpisah dari animasi longsor."""
+def _draw_clouds(ctx, cloud_phase):
+    """Tiga awan bergerak perlahan dengan kecepatan mandiri."""
     clouds = [
         (125, 105, 0.90, 0.16),
         (430, 72, 0.72, 0.11),
         (690, 145, 1.00, 0.13),
     ]
     for base_x, y, scale, speed_factor in clouds:
-        x = (base_x + phase * speed_factor) % 1160 - 80
+        x = (base_x + cloud_phase * speed_factor) % 1160 - 80
         _draw_cloud(ctx, x, y, scale)
 
 
@@ -204,7 +215,10 @@ def _draw_scene(ctx, st, active):
     # Elemen langit: matahari diam dan awan bergerak perlahan.
     # Latar pegunungan dihapus agar fokus visual berada pada lereng.
     _draw_sun(ctx)
-    _draw_clouds(ctx, st["phase"])
+    _draw_clouds(ctx, st["cloud_phase"])
+
+    # Hujan digambar di belakang lereng agar hanya terlihat pada area langit.
+    _draw_rain(ctx, st["curah_hujan"], st["phase"], st["running"])
 
     # Nilai kemiringan 1 menghasilkan permukaan benar-benar datar.
     # Semakin tinggi nilainya, semakin tinggi sisi kanan lereng.
@@ -270,8 +284,6 @@ def _draw_scene(ctx, st, active):
         anim_progress=st.get("veg_anim_progress", 1.0),
     )
 
-    # Hujan tetap divisualisasikan sesuai parameter, terlepas dari kategori risiko.
-    _draw_rain(ctx, st["curah_hujan"], st["phase"], True)
 
 
 class SceneAnimator:
@@ -291,6 +303,8 @@ class SceneAnimator:
         self.dst = dict(base)
         self.extra = {}
         self.phase = 0.0
+        self.cloud_phase = 0.0
+        self.running = False
         self.flow = 0.0
         self.flow_speed = 0.0
         self.active = False
@@ -329,6 +343,7 @@ class SceneAnimator:
         # BAGIANNYA MAYSA: Perbarui mode mitigasi aktif
         self.mitigation_mode = mitigation_mode or "none"
         self.active = bool(enable_landslide and risk_category == "Sangat Tinggi")
+        self.running = True
 
         if self.active:
             risk = max(0.2, min(1.0, (float(score) - 1.5) / 3.5))
@@ -337,9 +352,15 @@ class SceneAnimator:
             self.flow_speed = 0.0
             self.flow = 0.0
 
+    def pause(self):
+        """Menghentikan seluruh gerakan sampai simulasi dijalankan kembali."""
+        self.running = False
+
     def step(self, dt: float = 1.0 / 30.0):
-        # Perubahan parameter tetap dianimasikan agar visualisasi tidak
-        # menghilang atau membeku saat animasi longsor sedang tidak aktif.
+        if not self.running:
+            return
+
+        # Perubahan bentuk lereng mengikuti target parameter secara bertahap.
         rate = min(1.0, dt * 3.5)
         for k in (
             "kedalaman_tanah",
@@ -350,7 +371,10 @@ class SceneAnimator:
         ):
             self.cur[k] += (self.dst[k] - self.cur[k]) * rate
 
-        # Hanya gerakan massa/tekstur tanah yang bergerak pada kategori Sangat Tinggi.
+        # Awan memiliki fase dan kecepatan sendiri, tidak mengikuti intensitas hujan.
+        self.cloud_phase += 20.0 * dt
+
+        # Hanya kategori Sangat Tinggi yang mengaktifkan pergeseran massa tanah.
         if self.active:
             self.flow = (self.flow + self.flow_speed * dt) % 1080.0
         else:
@@ -363,7 +387,7 @@ class SceneAnimator:
         if self.mitigation_mode in ("drainage", "both"):
             self.drain_flow_phase = (self.drain_flow_phase + dt * 0.65) % 1.0
 
-        # Fase hujan tetap berjalan supaya visual hujan tetap terlihat.
+        # Kecepatan hujan mengikuti nilai curah hujan yang dipilih pengguna.
         rain_speed = 45.0 + max(0.0, self.cur["curah_hujan"] - 1.0) * 85.0
         self.phase = (self.phase + rain_speed * dt) % 600.0
 
@@ -371,11 +395,18 @@ class SceneAnimator:
         if width <= 0 or height <= 0:
             return
         ctx.save()
-        ctx.scale(width / 1000.0, height / 600.0)
+        # Pertahankan rasio 1000:600 agar ilustrasi tidak melebar atau gepeng.
+        scale = min(width / 1000.0, height / 600.0)
+        offset_x = (width - 1000.0 * scale) / 2.0
+        offset_y = (height - 600.0 * scale) / 2.0
+        ctx.translate(offset_x, offset_y)
+        ctx.scale(scale, scale)
         state = {
             **self.cur,
             **self.extra,
             "phase": self.phase,
+            "cloud_phase": self.cloud_phase,
+            "running": self.running,
             "flow": self.flow,
             # BAGIANNYA MAYSA: Kirim data mitigasi ke _draw_scene
             "mitigation_mode": self.mitigation_mode,

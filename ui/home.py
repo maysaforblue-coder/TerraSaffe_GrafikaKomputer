@@ -162,10 +162,12 @@ def draw_home_landscape(area, ctx):
 
     ctx.save()
 
-    ctx.scale(
-        width / 500,
-        height / 400
-    )
+    # Pertahankan rasio ilustrasi 5:4 agar tidak gepeng pada layar lebar.
+    scale = min(width / 500.0, height / 400.0)
+    offset_x = (width - 500.0 * scale) / 2.0
+    offset_y = (height - 400.0 * scale) / 2.0
+    ctx.translate(offset_x, offset_y)
+    ctx.scale(scale, scale)
 
     # -----------------------------------------------------
     # LANGIT

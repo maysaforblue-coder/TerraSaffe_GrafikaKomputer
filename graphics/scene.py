@@ -1,6 +1,9 @@
 import math
 import cairo
 
+# BAGIANNYA MAYSA: Import fungsi gambar drainase & vegetasi tambahan dari graphics/mitigation.py
+from graphics.mitigation import draw_drainage, draw_added_vegetation
+
 
 def _polygon(ctx, points, color):
     ctx.new_path()
@@ -147,7 +150,6 @@ def _draw_rain(ctx, rain_level, phase, active):
     ctx.restore()
 
 
-
 def _draw_sun(ctx):
     """Matahari tetap pada posisi yang sama di langit."""
     ctx.save()
@@ -234,6 +236,12 @@ def _draw_scene(ctx, st, active):
         (-80, surf_y(-80) + thickness + 130),
     ], soil_rgb)
 
+    # BAGIANNYA MAYSA: Drainase digambar sebelum lapisan hijau atas agar ujung atasnya
+    # berada di belakang permukaan tanah hijau.
+    drain_active = st.get("mitigation_mode", "none") in ("drainage", "both")
+    draw_drainage(ctx, surf_y, enabled=drain_active, flow_phase=st.get("drain_flow_phase", 0.0))
+
+    # Lapisan permukaan tanah paling atas (warna hijau)
     _polygon(ctx, [
         (-80, surf_y(-80)),
         (1080, surf_y(1080)),
@@ -251,6 +259,17 @@ def _draw_scene(ctx, st, active):
 
     # Objek di permukaan bergerak menyusuri lereng & selalu menempel tepat di atas surf_y(x)
     _draw_land_use(ctx, land, st.get("penggunaan_lahan_index"), surf_y, flow)
+
+    # BAGIANNYA MAYSA: Vegetasi tambahan mitigasi di permukaan lereng
+    veg_active = st.get("mitigation_mode", "none") in ("vegetation", "both")
+    draw_added_vegetation(
+        ctx,
+        surf_y,
+        flow=flow,
+        enabled=veg_active,
+        anim_progress=st.get("veg_anim_progress", 1.0),
+    )
+
     # Hujan tetap divisualisasikan sesuai parameter, terlepas dari kategori risiko.
     _draw_rain(ctx, st["curah_hujan"], st["phase"], True)
 
@@ -276,12 +295,18 @@ class SceneAnimator:
         self.flow_speed = 0.0
         self.active = False
 
+        # BAGIANNYA MAYSA: State mode mitigasi & progres animasi vegetasi/aliran drainase
+        self.mitigation_mode = "none"
+        self.veg_anim_progress = 0.0
+        self.drain_flow_phase = 0.0
+
     def set_targets(
         self,
         values: dict,
         score: float = 0.0,
         risk_category: str = "Rendah",
         enable_landslide: bool = False,
+        mitigation_mode: str = "none",  # BAGIANNYA MAYSA
     ):
         """
         Memperbarui target visualisasi.
@@ -301,6 +326,8 @@ class SceneAnimator:
         if "penggunaan_lahan_index" in values:
             self.extra["penggunaan_lahan_index"] = values["penggunaan_lahan_index"]
 
+        # BAGIANNYA MAYSA: Perbarui mode mitigasi aktif
+        self.mitigation_mode = mitigation_mode or "none"
         self.active = bool(enable_landslide and risk_category == "Sangat Tinggi")
 
         if self.active:
@@ -329,6 +356,13 @@ class SceneAnimator:
         else:
             self.flow = 0.0
 
+        # BAGIANNYA MAYSA: Animasi kemunculan vegetasi & aliran air drainase
+        veg_target = 1.0 if self.mitigation_mode in ("vegetation", "both") else 0.0
+        self.veg_anim_progress += (veg_target - self.veg_anim_progress) * min(1.0, dt * 4.0)
+
+        if self.mitigation_mode in ("drainage", "both"):
+            self.drain_flow_phase = (self.drain_flow_phase + dt * 0.65) % 1.0
+
         # Fase hujan tetap berjalan supaya visual hujan tetap terlihat.
         rain_speed = 45.0 + max(0.0, self.cur["curah_hujan"] - 1.0) * 85.0
         self.phase = (self.phase + rain_speed * dt) % 600.0
@@ -338,6 +372,15 @@ class SceneAnimator:
             return
         ctx.save()
         ctx.scale(width / 1000.0, height / 600.0)
-        state = {**self.cur, **self.extra, "phase": self.phase, "flow": self.flow}
+        state = {
+            **self.cur,
+            **self.extra,
+            "phase": self.phase,
+            "flow": self.flow,
+            # BAGIANNYA MAYSA: Kirim data mitigasi ke _draw_scene
+            "mitigation_mode": self.mitigation_mode,
+            "veg_anim_progress": self.veg_anim_progress,
+            "drain_flow_phase": self.drain_flow_phase,
+        }
         _draw_scene(ctx, state, self.active)
         ctx.restore()

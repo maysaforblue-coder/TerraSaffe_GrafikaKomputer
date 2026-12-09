@@ -1,4 +1,4 @@
-from logic.scoring import calculate_score
+from logic.scoring import calculate_score, classify_risk
 
 MITIGATION_NONE = "none"
 MITIGATION_VEGETATION = "vegetation"
@@ -22,11 +22,6 @@ def has_drainage(mode: str) -> bool:
 
 
 def apply_mitigation(base_values: dict, base_score: float, mode: str) -> dict:
-    """
-    Menghitung nilai parameter dan skor mitigasi.
-    Aturan utama: skor mitigasi selalu <= base_score (dan >= 1.00)
-    karena mitigasi bersifat pencegahan.
-    """
     baseline = max(1.0, float(base_score))
     adjusted_values = dict(base_values)
     veg_active = has_vegetation(mode)
@@ -38,21 +33,28 @@ def apply_mitigation(base_values: dict, base_score: float, mode: str) -> dict:
         candidate_score = baseline
 
         if veg_active:
-            current_land = int(adjusted_values.get("penggunaan_lahan", 3))
-            # Menyesuaikan tutupan lahan ke rentang 1-2
+            current_land = int(round(float(adjusted_values.get("penggunaan_lahan", 3))))
+            # Menyesuaikan tutupan lahan ke rentang vegetasi yang lebih baik (1-2)
             target_land = min(current_land, 2) if current_land >= 1 else 1
             adjusted_values["penggunaan_lahan"] = target_land
             veg_score = float(calculate_score(adjusted_values))
             candidate_score = min(candidate_score, veg_score)
 
         if drain_active:
-            rain_score = int(adjusted_values.get("curah_hujan", 3))
-            # Efek preventif drainase: lebih terasa saat curah hujan tinggi, minimal tetap aman
-            drain_reduction = 0.25 if rain_score >= 4 else (0.18 if rain_score == 3 else 0.10)
+            rain_score = float(adjusted_values.get("curah_hujan", 3))
+            # Drainase mengurangi aliran permukaan/tekanan air lereng secara preventif
+            if rain_score >= 4.0:
+                drain_reduction = 0.35
+            elif rain_score >= 3.0:
+                drain_reduction = 0.22
+            else:
+                drain_reduction = 0.12
             candidate_score = min(candidate_score, candidate_score - drain_reduction)
 
-        # Pastikan tidak lebih tinggi dari skor awal dan tidak kurang dari 1.00
         final_score = max(1.0, min(baseline, round(candidate_score, 2)))
+
+    risk_category = classify_risk(final_score)
+    landslide_active = risk_category == "Sangat Tinggi"
 
     return {
         "mode": mode,
@@ -61,4 +63,6 @@ def apply_mitigation(base_values: dict, base_score: float, mode: str) -> dict:
         "values": adjusted_values,
         "score": final_score,
         "delta": round(final_score - baseline, 2),
+        "risk_category": risk_category,
+        "landslide_active": landslide_active,
     }

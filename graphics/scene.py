@@ -147,6 +147,45 @@ def _draw_rain(ctx, rain_level, phase, active):
     ctx.restore()
 
 
+
+def _draw_sun(ctx):
+    """Matahari tetap pada posisi yang sama di langit."""
+    ctx.save()
+    ctx.set_source_rgba(1.0, 0.78, 0.25, 0.22)
+    ctx.arc(850, 88, 39, 0, math.tau)
+    ctx.fill()
+    ctx.set_source_rgb(1.0, 0.78, 0.25)
+    ctx.arc(850, 88, 27, 0, math.tau)
+    ctx.fill()
+    ctx.restore()
+
+
+def _draw_cloud(ctx, x, y, scale=1.0):
+    """Menggambar satu awan sederhana."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(scale, scale)
+    ctx.set_source_rgba(0.97, 0.99, 0.98, 0.94)
+    ctx.arc(-22, 3, 15, 0, math.tau)
+    ctx.arc(-5, -7, 19, 0, math.tau)
+    ctx.arc(15, 1, 16, 0, math.tau)
+    ctx.rectangle(-22, 1, 37, 17)
+    ctx.fill()
+    ctx.restore()
+
+
+def _draw_clouds(ctx, phase):
+    """Awan bergerak perlahan dan berulang, terpisah dari animasi longsor."""
+    clouds = [
+        (125, 105, 0.90, 0.16),
+        (430, 72, 0.72, 0.11),
+        (690, 145, 1.00, 0.13),
+    ]
+    for base_x, y, scale, speed_factor in clouds:
+        x = (base_x + phase * speed_factor) % 1160 - 80
+        _draw_cloud(ctx, x, y, scale)
+
+
 def _draw_scene(ctx, st, active):
     slope = st["kemiringan_lereng"]
     depth = st["kedalaman_tanah"]
@@ -160,10 +199,14 @@ def _draw_scene(ctx, st, active):
     ctx.set_source(sky)
     ctx.paint()
 
-    _polygon(ctx, [(0, 340), (260, 210), (540, 260), (820, 180), (1000, 230), (1000, 600), (0, 600)], (0.45, 0.60, 0.45))
+    # Elemen langit: matahari diam dan awan bergerak perlahan.
+    # Latar pegunungan dihapus agar fokus visual berada pada lereng.
+    _draw_sun(ctx)
+    _draw_clouds(ctx, st["phase"])
 
-    # Bidang miring lereng (kanan atas -> kiri bawah)
-    top_y = 355 - (slope - 1.0) * 34.0
+    # Nilai kemiringan 1 menghasilkan permukaan benar-benar datar.
+    # Semakin tinggi nilainya, semakin tinggi sisi kanan lereng.
+    top_y = 415 - (slope - 1.0) * 30.0
 
     def surf_y(x):
         return 415 + (top_y - 415) * (x / 1000.0)
@@ -208,7 +251,8 @@ def _draw_scene(ctx, st, active):
 
     # Objek di permukaan bergerak menyusuri lereng & selalu menempel tepat di atas surf_y(x)
     _draw_land_use(ctx, land, st.get("penggunaan_lahan_index"), surf_y, flow)
-    _draw_rain(ctx, st["curah_hujan"], st["phase"], active)
+    # Hujan tetap divisualisasikan sesuai parameter, terlepas dari kategori risiko.
+    _draw_rain(ctx, st["curah_hujan"], st["phase"], True)
 
 
 class SceneAnimator:
@@ -232,27 +276,60 @@ class SceneAnimator:
         self.flow_speed = 0.0
         self.active = False
 
-    def set_targets(self, values: dict, score: float = 0.0):
-        for k in ("kedalaman_tanah", "curah_hujan", "kemiringan_lereng", "jenis_tanah", "penggunaan_lahan"):
+    def set_targets(
+        self,
+        values: dict,
+        score: float = 0.0,
+        risk_category: str = "Rendah",
+        enable_landslide: bool = False,
+    ):
+        """
+        Memperbarui target visualisasi.
+        Animasi pergerakan tanah hanya aktif jika simulasi dijalankan
+        dan kategori risikonya Sangat Tinggi.
+        """
+        for k in (
+            "kedalaman_tanah",
+            "curah_hujan",
+            "kemiringan_lereng",
+            "jenis_tanah",
+            "penggunaan_lahan",
+        ):
             if k in values:
                 self.dst[k] = float(max(1, min(5, values[k])))
+
         if "penggunaan_lahan_index" in values:
             self.extra["penggunaan_lahan_index"] = values["penggunaan_lahan_index"]
 
-        risk = max(0.2, min(1.0, (float(score) - 1.5) / 3.5))
-        self.flow_speed = 24.0 + risk * 60.0
-        self.active = True
+        self.active = bool(enable_landslide and risk_category == "Sangat Tinggi")
+
+        if self.active:
+            risk = max(0.2, min(1.0, (float(score) - 1.5) / 3.5))
+            self.flow_speed = 24.0 + risk * 60.0
+        else:
+            self.flow_speed = 0.0
+            self.flow = 0.0
 
     def step(self, dt: float = 1.0 / 30.0):
-        if not self.active:
-            return
+        # Perubahan parameter tetap dianimasikan agar visualisasi tidak
+        # menghilang atau membeku saat animasi longsor sedang tidak aktif.
         rate = min(1.0, dt * 3.5)
-        for k in ("kedalaman_tanah", "curah_hujan", "kemiringan_lereng", "jenis_tanah", "penggunaan_lahan"):
+        for k in (
+            "kedalaman_tanah",
+            "curah_hujan",
+            "kemiringan_lereng",
+            "jenis_tanah",
+            "penggunaan_lahan",
+        ):
             self.cur[k] += (self.dst[k] - self.cur[k]) * rate
 
-        # Mengalir menyusuri bidang miring secara kontinu tanpa putus
-        self.flow = (self.flow + self.flow_speed * dt) % 1080.0
+        # Hanya gerakan massa/tekstur tanah yang bergerak pada kategori Sangat Tinggi.
+        if self.active:
+            self.flow = (self.flow + self.flow_speed * dt) % 1080.0
+        else:
+            self.flow = 0.0
 
+        # Fase hujan tetap berjalan supaya visual hujan tetap terlihat.
         rain_speed = 45.0 + max(0.0, self.cur["curah_hujan"] - 1.0) * 85.0
         self.phase = (self.phase + rain_speed * dt) % 600.0
 

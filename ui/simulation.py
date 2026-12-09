@@ -158,6 +158,14 @@ def create_simulation_page(stack):
 
         values.update(new_values)
 
+        # Perbarui visualisasi parameter secara langsung, tetapi jangan
+        # jalankan animasi longsor sebelum tombol simulasi ditekan.
+        preview_score = calculate_score(values)
+        preview_risk = classify_risk(preview_score)
+        animator.set_targets(
+            values, preview_score, preview_risk, enable_landslide=False
+        )
+
         has_run = False
         base_score = None
         active_score = None
@@ -207,7 +215,9 @@ def create_simulation_page(stack):
 
         open_mitigation_btn.set_sensitive(True)
 
-        animator.set_targets(displayed, active_score)
+        animator.set_targets(
+            displayed, active_score, risk, enable_landslide=True
+        )
 
     run_btn.connect("clicked", on_run)
 
@@ -273,7 +283,9 @@ def create_simulation_page(stack):
                 f"Tingkat Kerawanan: {risk}"
             )
 
-        animator.set_targets(displayed, active_score)
+        animator.set_targets(
+            displayed, active_score, risk, enable_landslide=True
+        )
 
     # Kembali ke panel parameter
     def on_back_to_params():

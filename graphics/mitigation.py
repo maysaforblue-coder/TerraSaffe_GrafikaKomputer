@@ -1,6 +1,8 @@
 import math
 import cairo
 
+from graphics.hierarchy import SceneNode
+
 
 def _draw_circles(ctx, items, rgb):
     ctx.set_source_rgb(*rgb)
@@ -10,39 +12,58 @@ def _draw_circles(ctx, items, rgb):
 
 
 def _draw_mini_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.13, 0.37, 0.19)):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
+    """Pohon mitigasi: batang dan tiga bagian tajuk tersusun hierarkis."""
+    def draw_trunk(c):
+        c.set_source_rgb(0.33, 0.21, 0.13)
+        c.rectangle(-3.0, -16, 6.0, 16)
+        c.fill()
 
-    ctx.set_source_rgb(0.33, 0.21, 0.13)
-    ctx.rectangle(-3.0, -16, 6.0, 16)
-    ctx.fill()
+    def draw_canopy_part(c, cx, cy, radius):
+        c.set_source_rgb(*canopy_rgb)
+        c.arc(cx, cy, radius, 0, math.tau)
+        c.fill()
 
-    _draw_circles(ctx, [(0, -23, 13.5), (-8.5, -17, 9.5), (8.5, -17, 9.5)], canopy_rgb)
-    ctx.restore()
+    tree = SceneNode(x, y, scale)
+    tree.add_child(SceneNode(draw=draw_trunk))
+    canopy = tree.add_child(SceneNode(0, -23))
+    canopy.add_child(SceneNode(draw=lambda c: draw_canopy_part(c, 0, 0, 13.5)))
+    canopy.add_child(SceneNode(draw=lambda c: draw_canopy_part(c, -8.5, 6, 9.5)))
+    canopy.add_child(SceneNode(draw=lambda c: draw_canopy_part(c, 8.5, 6, 9.5)))
+    tree.render(ctx)
 
 
 def _draw_mini_shrub(ctx, x, y, scale=1.0):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
-    _draw_circles(ctx, [(-7.0, -3.0, 8.0), (0.0, -7.5, 9.8), (7.0, -3.0, 8.0)], (0.20, 0.45, 0.21))
-    ctx.restore()
+    """Semak mitigasi dengan tiga komponen tajuk di bawah satu node induk."""
+    shrub = SceneNode(x, y, scale)
+    for dx, dy, radius in [(-7.0, -3.0, 8.0), (0.0, -7.5, 9.8), (7.0, -3.0, 8.0)]:
+        def draw_part(c, px=dx, py=dy, r=radius):
+            c.set_source_rgb(0.20, 0.45, 0.21)
+            c.arc(px, py, r, 0, math.tau)
+            c.fill()
+        shrub.add_child(SceneNode(draw=draw_part))
+    shrub.render(ctx)
 
 
 def _draw_mini_plant(ctx, x, y, scale=1.0):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
+    """Tanaman mitigasi: batang menjadi induk visual bagi dua daun."""
+    def draw_stem(c):
+        c.set_line_width(2.2)
+        c.set_source_rgb(0.20, 0.42, 0.17)
+        c.move_to(0, 0)
+        c.line_to(0, -15)
+        c.stroke()
 
-    ctx.set_line_width(2.2)
-    ctx.set_source_rgb(0.20, 0.42, 0.17)
-    ctx.move_to(0, 0)
-    ctx.line_to(0, -15)
-    ctx.stroke()
+    def draw_leaf(c, cx, cy):
+        c.set_source_rgb(0.46, 0.68, 0.26)
+        c.arc(cx, cy, 5.0, 0, math.tau)
+        c.fill()
 
-    _draw_circles(ctx, [(-4.5, -11, 5.0), (4.5, -13.5, 5.0)], (0.46, 0.68, 0.26))
-    ctx.restore()
+    plant = SceneNode(x, y, scale)
+    plant.add_child(SceneNode(draw=draw_stem))
+    leaves = plant.add_child(SceneNode(0, 0))
+    leaves.add_child(SceneNode(draw=lambda c: draw_leaf(c, -4.5, -11)))
+    leaves.add_child(SceneNode(draw=lambda c: draw_leaf(c, 4.5, -13.5)))
+    plant.render(ctx)
 
 
 def _wrap_x(x, span=1080.0):

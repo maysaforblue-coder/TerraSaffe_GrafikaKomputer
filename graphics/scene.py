@@ -3,6 +3,7 @@ import cairo
 
 # BAGIANNYA MAYSA: Import fungsi gambar drainase & vegetasi tambahan dari graphics/mitigation.py
 from graphics.mitigation import draw_drainage, draw_added_vegetation
+from graphics.hierarchy import SceneNode
 
 
 def _polygon(ctx, points, color):
@@ -16,59 +17,81 @@ def _polygon(ctx, points, color):
 
 
 def _draw_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.15, 0.36, 0.21)):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
-    ctx.set_source_rgb(0.34, 0.23, 0.16)
-    ctx.rectangle(-3.5, -18, 7, 18)
-    ctx.fill()
-    ctx.set_source_rgb(*canopy_rgb)
-    ctx.arc(0, -25, 15, 0, math.tau)
-    ctx.arc(-9, -19, 10, 0, math.tau)
-    ctx.arc(9, -19, 10, 0, math.tau)
-    ctx.fill()
-    ctx.restore()
+    """Pohon hierarkis: node induk memiliki batang dan tajuk sebagai anak."""
+    def draw_trunk(c):
+        c.set_source_rgb(0.34, 0.23, 0.16)
+        c.rectangle(-3.5, -18, 7, 18)
+        c.fill()
+
+    def draw_leaf(c, cx, cy, radius):
+        c.set_source_rgb(*canopy_rgb)
+        c.arc(cx, cy, radius, 0, math.tau)
+        c.fill()
+
+    tree = SceneNode(x, y, scale)
+    tree.add_child(SceneNode(draw=draw_trunk))
+
+    canopy = tree.add_child(SceneNode(0, -25))
+    canopy.add_child(SceneNode(draw=lambda c: draw_leaf(c, 0, 0, 15)))
+    canopy.add_child(SceneNode(draw=lambda c: draw_leaf(c, -9, 6, 10)))
+    canopy.add_child(SceneNode(draw=lambda c: draw_leaf(c, 9, 6, 10)))
+    tree.render(ctx)
 
 
 def _draw_shrub(ctx, x, y, scale=1.0):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
-    ctx.set_source_rgb(0.24, 0.44, 0.23)
-    for dx, dy, r in [(-8, -3, 9), (0, -8, 11), (8, -3, 9)]:
-        ctx.arc(dx, dy, r, 0, math.tau)
-    ctx.fill()
-    ctx.restore()
+    """Semak hierarkis: node induk berisi tiga bagian tajuk."""
+    shrub = SceneNode(x, y, scale)
+    for dx, dy, radius in [(-8, -3, 9), (0, -8, 11), (8, -3, 9)]:
+        def draw_part(c, px=dx, py=dy, r=radius):
+            c.set_source_rgb(0.24, 0.44, 0.23)
+            c.arc(px, py, r, 0, math.tau)
+            c.fill()
+        shrub.add_child(SceneNode(draw=draw_part))
+    shrub.render(ctx)
 
 
 def _draw_house(ctx, x, y, scale=1.0):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
-    ctx.set_source_rgb(0.86, 0.78, 0.64)
-    ctx.rectangle(-16, -22, 32, 22)
-    ctx.fill()
-    _polygon(ctx, [(-20, -22), (0, -37), (20, -22)], (0.48, 0.27, 0.18))
-    ctx.set_source_rgb(0.32, 0.22, 0.16)
-    ctx.rectangle(-4, -12, 8, 12)
-    ctx.fill()
-    ctx.restore()
+    """Rumah hierarkis: badan, atap, dan pintu menjadi anak node rumah."""
+    def draw_body(c):
+        c.set_source_rgb(0.86, 0.78, 0.64)
+        c.rectangle(-16, -22, 32, 22)
+        c.fill()
+
+    def draw_roof(c):
+        _polygon(c, [(-20, -22), (0, -37), (20, -22)], (0.48, 0.27, 0.18))
+
+    def draw_door(c):
+        c.set_source_rgb(0.32, 0.22, 0.16)
+        c.rectangle(-4, -12, 8, 12)
+        c.fill()
+
+    house = SceneNode(x, y, scale)
+    house.add_child(SceneNode(draw=draw_body))
+    house.add_child(SceneNode(draw=draw_roof))
+    house.add_child(SceneNode(draw=draw_door))
+    house.render(ctx)
 
 
 def _draw_crop(ctx, x, y, scale=1.0):
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
-    ctx.set_line_width(2.2)
-    ctx.set_source_rgb(0.24, 0.42, 0.19)
-    ctx.move_to(0, 0)
-    ctx.line_to(0, -18)
-    ctx.stroke()
-    ctx.set_source_rgb(0.54, 0.70, 0.30)
-    ctx.arc(-5, -13, 5.5, 0, math.tau)
-    ctx.arc(5, -16, 5.5, 0, math.tau)
-    ctx.fill()
-    ctx.restore()
+    """Tanaman hierarkis: batang dan dua daun berada di bawah node tanaman."""
+    def draw_stem(c):
+        c.set_line_width(2.2)
+        c.set_source_rgb(0.24, 0.42, 0.19)
+        c.move_to(0, 0)
+        c.line_to(0, -18)
+        c.stroke()
+
+    def draw_leaf(c, cx, cy):
+        c.set_source_rgb(0.54, 0.70, 0.30)
+        c.arc(cx, cy, 5.5, 0, math.tau)
+        c.fill()
+
+    crop = SceneNode(x, y, scale)
+    crop.add_child(SceneNode(draw=draw_stem))
+    leaves = crop.add_child(SceneNode(0, 0))
+    leaves.add_child(SceneNode(draw=lambda c: draw_leaf(c, -5, -13)))
+    leaves.add_child(SceneNode(draw=lambda c: draw_leaf(c, 5, -16)))
+    crop.render(ctx)
 
 
 def _slope_wrap(x, span=1080.0):
@@ -171,17 +194,23 @@ def _draw_sun(ctx):
 
 
 def _draw_cloud(ctx, x, y, scale=1.0):
-    """Menggambar satu awan sederhana."""
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(scale, scale)
-    ctx.set_source_rgba(0.97, 0.99, 0.98, 0.94)
-    ctx.arc(-22, 3, 15, 0, math.tau)
-    ctx.arc(-5, -7, 19, 0, math.tau)
-    ctx.arc(15, 1, 16, 0, math.tau)
-    ctx.rectangle(-22, 1, 37, 17)
-    ctx.fill()
-    ctx.restore()
+    """Awan hierarkis: tiga gumpalan dan bidang bawah menjadi anak node awan."""
+    def draw_circle(c, cx, cy, radius):
+        c.set_source_rgba(0.97, 0.99, 0.98, 0.94)
+        c.arc(cx, cy, radius, 0, math.tau)
+        c.fill()
+
+    def draw_base(c):
+        c.set_source_rgba(0.97, 0.99, 0.98, 0.94)
+        c.rectangle(-22, 1, 37, 17)
+        c.fill()
+
+    cloud = SceneNode(x, y, scale)
+    cloud.add_child(SceneNode(draw=lambda c: draw_circle(c, -22, 3, 15)))
+    cloud.add_child(SceneNode(draw=lambda c: draw_circle(c, -5, -7, 19)))
+    cloud.add_child(SceneNode(draw=lambda c: draw_circle(c, 15, 1, 16)))
+    cloud.add_child(SceneNode(draw=draw_base))
+    cloud.render(ctx)
 
 
 def _draw_clouds(ctx, cloud_phase):

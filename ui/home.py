@@ -72,8 +72,8 @@ def create_home_page(stack):
     )
 
     subtitle = make_label(
-        "Memahami kondisi lereng,\n"
-        "membangun kesadaran mitigasi.",
+        "Coba memahami kondisi lereng,\n"
+        "dan membangun kesadaran mitigasi.",
         "panel-title",
         True
     )
@@ -113,7 +113,7 @@ def create_home_page(stack):
 
     illustration = Gtk.DrawingArea()
 
-    illustration.set_size_request(400, 330)
+    illustration.set_size_request(500, 330)
     illustration.set_hexpand(True)
     illustration.set_valign(Gtk.Align.CENTER)
 
@@ -163,9 +163,9 @@ def draw_home_landscape(area, ctx):
     ctx.save()
 
     # Pertahankan rasio ilustrasi 5:4 agar tidak gepeng pada layar lebar.
-    scale = min(width / 500.0, height / 400.0)
+    scale = min(width / 500.0, height / 330.0)
     offset_x = (width - 500.0 * scale) / 2.0
-    offset_y = (height - 400.0 * scale) / 2.0
+    offset_y = (height - 330.0 * scale) / 2.0
     ctx.translate(offset_x, offset_y)
     ctx.scale(scale, scale)
 
@@ -174,7 +174,7 @@ def draw_home_landscape(area, ctx):
     # -----------------------------------------------------
 
     gradient = cairo.LinearGradient(
-        0, 0, 0, 400
+        0, 0, 0, 330
     )
 
     gradient.add_color_stop_rgb(
@@ -185,7 +185,7 @@ def draw_home_landscape(area, ctx):
         1, 0.91, 0.87, 0.75
     )
 
-    ctx.rectangle(0, 0, 500, 400)
+    ctx.rectangle(0, 0, 500, 330)
     ctx.set_source(gradient)
     ctx.fill()
 
@@ -252,8 +252,8 @@ def draw_home_landscape(area, ctx):
         500, 105
     )
 
-    ctx.line_to(500, 400)
-    ctx.line_to(0, 400)
+    ctx.line_to(500, 330)
+    ctx.line_to(0, 330)
     ctx.close_path()
 
     ctx.set_source_rgb(
@@ -274,12 +274,12 @@ def draw_home_landscape(area, ctx):
         500, 115
     )
 
-    ctx.line_to(500, 400)
-    ctx.line_to(0, 400)
+    ctx.line_to(500, 330)
+    ctx.line_to(0, 330)
     ctx.close_path()
 
     gradient = cairo.LinearGradient(
-        0, 150, 0, 400
+        0, 150, 0, 330
     )
 
     gradient.add_color_stop_rgb(
@@ -305,8 +305,8 @@ def draw_home_landscape(area, ctx):
         500, 170
     )
 
-    ctx.line_to(500, 400)
-    ctx.line_to(0, 400)
+    ctx.line_to(500, 330)
+    ctx.line_to(0, 330)
     ctx.close_path()
 
     ctx.set_source_rgb(

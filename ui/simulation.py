@@ -1,4 +1,5 @@
 import gi
+
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
 
@@ -9,6 +10,9 @@ from logic.parameters import get_default_values
 from logic.scoring import calculate_score, classify_risk
 from logic.mitigation import MITIGATION_NONE, apply_mitigation
 from graphics.scene import SceneAnimator
+
+SCENE_MIN_W = 560
+SCENE_H = 350
 
 
 def make_label(text, style=None):
@@ -36,7 +40,7 @@ def create_simulation_page(stack):
 
     page = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
     page.get_style_context().add_class("page")
     scroll.add(page)
@@ -44,7 +48,7 @@ def create_simulation_page(stack):
     # Tombol kembali
     top = Gtk.Box(
         orientation=Gtk.Orientation.HORIZONTAL,
-        spacing=12
+        spacing=10
     )
 
     back = Gtk.Button(label="← Beranda")
@@ -75,16 +79,17 @@ def create_simulation_page(stack):
 
     content = Gtk.Box(
         orientation=Gtk.Orientation.HORIZONTAL,
-        spacing=14
+        spacing=10
     )
     page.pack_start(content, True, True, 0)
 
     # Panel kiri: Visualisasi lereng
     left = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=10
+        spacing=8
     )
     left.get_style_context().add_class("panel")
+    left.set_valign(Gtk.Align.START)
 
     left.pack_start(
         make_label("VISUALISASI LERENG", "panel-title"),
@@ -94,9 +99,10 @@ def create_simulation_page(stack):
     )
 
     scene = Gtk.DrawingArea()
-    scene.set_size_request(560, 340)
+    scene.set_size_request(SCENE_MIN_W, SCENE_H)
     scene.set_hexpand(True)
-    scene.set_vexpand(True)
+    scene.set_vexpand(False)
+    scene.set_valign(Gtk.Align.START)
 
     scene.connect(
         "draw",
@@ -110,16 +116,17 @@ def create_simulation_page(stack):
         )[1],
     )
 
-    left.pack_start(scene, True, True, 0)
+    left.pack_start(scene, False, False, 0)
     content.pack_start(left, True, True, 0)
 
     # Panel kanan
     right = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=10
+        spacing=8
     )
-    right.set_size_request(340, -1)
+    right.set_size_request(310, -1)
     right.get_style_context().add_class("panel")
+    right.set_valign(Gtk.Align.START)
 
     score_lbl = make_label("—", "metric-value")
 
@@ -132,7 +139,7 @@ def create_simulation_page(stack):
     # Panel parameter
     param_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=10
+        spacing=6
     )
 
     param_box.pack_start(
@@ -238,7 +245,7 @@ def create_simulation_page(stack):
     # BAGIANNYA MAYSA: Container panel mitigasi (awalnya disembunyikan)
     mitigation_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=10
+        spacing=8
     )
 
     # BAGIANNYA MAYSA: Handler saat tombol Jalankan Mitigasi ditekan

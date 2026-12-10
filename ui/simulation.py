@@ -1,5 +1,4 @@
 import gi
-
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
 
@@ -10,9 +9,6 @@ from logic.parameters import get_default_values
 from logic.scoring import calculate_score, classify_risk
 from logic.mitigation import MITIGATION_NONE, apply_mitigation
 from graphics.scene import SceneAnimator
-
-CANVAS_W = 700
-CANVAS_H = 420
 
 
 def make_label(text, style=None):
@@ -33,14 +29,14 @@ def create_simulation_page(stack):
 
     scroll = Gtk.ScrolledWindow()
     scroll.set_policy(
-        Gtk.PolicyType.NEVER,
+        Gtk.PolicyType.AUTOMATIC,
         Gtk.PolicyType.AUTOMATIC
     )
     outer.pack_start(scroll, True, True, 0)
 
     page = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=14
+        spacing=12
     )
     page.get_style_context().add_class("page")
     scroll.add(page)
@@ -61,12 +57,9 @@ def create_simulation_page(stack):
     top.pack_start(back, False, False, 0)
     page.pack_start(top, False, False, 0)
 
-    page.pack_start(
-        make_label("Simulasi Kondisi Lingkungan", "heading"),
-        False,
-        False,
-        0
-    )
+    heading_lbl = make_label("Simulasi Kondisi Lingkungan", "heading")
+    heading_lbl.set_line_wrap(True)
+    page.pack_start(heading_lbl, False, False, 0)
 
     # Nilai awal parameter
     values = get_default_values()
@@ -82,18 +75,16 @@ def create_simulation_page(stack):
 
     content = Gtk.Box(
         orientation=Gtk.Orientation.HORIZONTAL,
-        spacing=16
+        spacing=14
     )
-    content.set_halign(Gtk.Align.CENTER)
-    page.pack_start(content, False, False, 0)
+    page.pack_start(content, True, True, 0)
 
-    # Panel kiri: Visualisasi lereng (ukuran canvas dikunci agar seragam di semua laptop)
+    # Panel kiri: Visualisasi lereng
     left = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
         spacing=10
     )
     left.get_style_context().add_class("panel")
-    left.set_valign(Gtk.Align.START)
 
     left.pack_start(
         make_label("VISUALISASI LERENG", "panel-title"),
@@ -102,39 +93,33 @@ def create_simulation_page(stack):
         0
     )
 
-    canvas_holder = Gtk.Box(
-        orientation=Gtk.Orientation.VERTICAL,
-        spacing=0
-    )
-    canvas_holder.set_size_request(CANVAS_W, CANVAS_H)
-    canvas_holder.set_halign(Gtk.Align.CENTER)
-    canvas_holder.set_valign(Gtk.Align.CENTER)
-
     scene = Gtk.DrawingArea()
-    scene.set_size_request(CANVAS_W, CANVAS_H)
-    scene.set_halign(Gtk.Align.CENTER)
-    scene.set_valign(Gtk.Align.CENTER)
+    scene.set_size_request(560, 340)
+    scene.set_hexpand(True)
+    scene.set_vexpand(True)
 
     scene.connect(
         "draw",
-        lambda _area, ctx: (
-            animator.draw(ctx, CANVAS_W, CANVAS_H),
+        lambda area, ctx: (
+            animator.draw(
+                ctx,
+                area.get_allocated_width(),
+                area.get_allocated_height()
+            ),
             False,
         )[1],
     )
 
-    canvas_holder.pack_start(scene, False, False, 0)
-    left.pack_start(canvas_holder, False, False, 0)
-    content.pack_start(left, False, False, 0)
+    left.pack_start(scene, True, True, 0)
+    content.pack_start(left, True, True, 0)
 
     # Panel kanan
     right = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
-    right.set_size_request(380, -1)
+    right.set_size_request(340, -1)
     right.get_style_context().add_class("panel")
-    right.set_valign(Gtk.Align.START)
 
     score_lbl = make_label("—", "metric-value")
 
@@ -147,7 +132,7 @@ def create_simulation_page(stack):
     # Panel parameter
     param_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
 
     param_box.pack_start(
@@ -253,7 +238,7 @@ def create_simulation_page(stack):
     # BAGIANNYA MAYSA: Container panel mitigasi (awalnya disembunyikan)
     mitigation_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
 
     # BAGIANNYA MAYSA: Handler saat tombol Jalankan Mitigasi ditekan

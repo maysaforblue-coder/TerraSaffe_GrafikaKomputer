@@ -11,6 +11,9 @@ from logic.scoring import calculate_score, classify_risk
 from logic.mitigation import MITIGATION_NONE, apply_mitigation
 from graphics.scene import SceneAnimator
 
+CANVAS_W = 700
+CANVAS_H = 420
+
 
 def make_label(text, style=None):
     lbl = Gtk.Label(label=text)
@@ -81,14 +84,16 @@ def create_simulation_page(stack):
         orientation=Gtk.Orientation.HORIZONTAL,
         spacing=16
     )
-    page.pack_start(content, True, True, 0)
+    content.set_halign(Gtk.Align.CENTER)
+    page.pack_start(content, False, False, 0)
 
-    # Panel kiri: Visualisasi lereng
+    # Panel kiri: Visualisasi lereng (ukuran canvas dikunci agar seragam di semua laptop)
     left = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
         spacing=10
     )
     left.get_style_context().add_class("panel")
+    left.set_valign(Gtk.Align.START)
 
     left.pack_start(
         make_label("VISUALISASI LERENG", "panel-title"),
@@ -97,24 +102,30 @@ def create_simulation_page(stack):
         0
     )
 
+    canvas_holder = Gtk.Box(
+        orientation=Gtk.Orientation.VERTICAL,
+        spacing=0
+    )
+    canvas_holder.set_size_request(CANVAS_W, CANVAS_H)
+    canvas_holder.set_halign(Gtk.Align.CENTER)
+    canvas_holder.set_valign(Gtk.Align.CENTER)
+
     scene = Gtk.DrawingArea()
-    scene.set_size_request(700, 420)
+    scene.set_size_request(CANVAS_W, CANVAS_H)
+    scene.set_halign(Gtk.Align.CENTER)
     scene.set_valign(Gtk.Align.CENTER)
 
     scene.connect(
         "draw",
-        lambda area, ctx: (
-            animator.draw(
-                ctx,
-                area.get_allocated_width(),
-                area.get_allocated_height()
-            ),
+        lambda _area, ctx: (
+            animator.draw(ctx, CANVAS_W, CANVAS_H),
             False,
         )[1],
     )
 
-    left.pack_start(scene, False, False, 0)
-    content.pack_start(left, True, True, 0)
+    canvas_holder.pack_start(scene, False, False, 0)
+    left.pack_start(canvas_holder, False, False, 0)
+    content.pack_start(left, False, False, 0)
 
     # Panel kanan
     right = Gtk.Box(
@@ -123,6 +134,7 @@ def create_simulation_page(stack):
     )
     right.set_size_request(380, -1)
     right.get_style_context().add_class("panel")
+    right.set_valign(Gtk.Align.START)
 
     score_lbl = make_label("—", "metric-value")
 
@@ -243,7 +255,6 @@ def create_simulation_page(stack):
         orientation=Gtk.Orientation.VERTICAL,
         spacing=12
     )
-
 
     # BAGIANNYA MAYSA: Handler saat tombol Jalankan Mitigasi ditekan
     def on_apply_mitigation(selected_mode):

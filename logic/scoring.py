@@ -1,4 +1,3 @@
-
 from logic.parameters import PARAMETERS
 
 

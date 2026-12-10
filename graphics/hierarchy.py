@@ -1,8 +1,3 @@
-"""Utilitas Hierarchical Modeling untuk objek grafis Pycairo.
-
-Setiap SceneNode menjadi objek induk yang dapat memiliki node anak.
-Posisi, skala, dan rotasi anak dihitung relatif terhadap induknya.
-"""
 
 
 class SceneNode:

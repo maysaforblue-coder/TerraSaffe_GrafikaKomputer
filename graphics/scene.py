@@ -324,6 +324,7 @@ class SceneAnimator:
         self.phase = 0.0
         self.cloud_phase = 0.0
         self.running = False
+        self.sim_active = False
         self.flow = 0.0
         self.flow_speed = 0.0
         self.active = False
@@ -343,8 +344,7 @@ class SceneAnimator:
     ):
         """
         Memperbarui target visualisasi.
-        Animasi pergerakan tanah hanya aktif jika simulasi dijalankan
-        dan kategori risikonya Sangat Tinggi.
+        Seluruh perubahan & animasi visualisasi hanya berjalan saat simulasi aktif.
         """
         for k in (
             "kedalaman_tanah",
@@ -359,10 +359,10 @@ class SceneAnimator:
         if "penggunaan_lahan_index" in values:
             self.extra["penggunaan_lahan_index"] = values["penggunaan_lahan_index"]
 
-        # BAGIANNYA MAYSA: Perbarui mode mitigasi aktif
         self.mitigation_mode = mitigation_mode or "none"
+        self.sim_active = bool(enable_landslide)
         self.active = bool(enable_landslide and risk_category == "Sangat Tinggi")
-        self.running = True
+        self.running = self.sim_active
 
         if self.active:
             risk = max(0.2, min(1.0, (float(score) - 1.5) / 3.5))
@@ -376,12 +376,12 @@ class SceneAnimator:
         self.running = False
 
     def step(self, dt: float = 1.0 / 30.0):
-        if not self.running:
+        if not (self.running and self.sim_active):
             return
 
         safe_dt = min(float(dt), 0.05)
 
-        # Perubahan bentuk lereng mengikuti target parameter secara bertahap.
+        # Perubahan bentuk/parameter lereng hanya berjalan saat simulasi aktif.
         rate = min(1.0, safe_dt * 3.5)
         for k in (
             "kedalaman_tanah",
@@ -392,10 +392,8 @@ class SceneAnimator:
         ):
             self.cur[k] += (self.dst[k] - self.cur[k]) * rate
 
-        # Awan memiliki fase dan kecepatan sendiri, tidak mengikuti intensitas hujan.
         self.cloud_phase += 20.0 * safe_dt
 
-        # Hanya kategori Sangat Tinggi yang mengaktifkan pergeseran massa tanah.
         if self.active:
             self.flow = (self.flow + self.flow_speed * safe_dt) % 1080.0
         else:
@@ -422,12 +420,17 @@ class SceneAnimator:
         offset_y = (height - 600.0 * scale) / 2.0
         ctx.translate(offset_x, offset_y)
         ctx.scale(scale, scale)
+
+        # Potong gambar tepat di batas area virtual 1000x600 agar tidak keluar bingkai
+        ctx.rectangle(0.0, 0.0, 1000.0, 600.0)
+        ctx.clip()
+
         state = {
             **self.cur,
             **self.extra,
             "phase": self.phase,
             "cloud_phase": self.cloud_phase,
-            "running": self.running,
+            "running": self.running and self.sim_active,
             "flow": self.flow,
             # BAGIANNYA MAYSA: Kirim data mitigasi ke _draw_scene
             "mitigation_mode": self.mitigation_mode,

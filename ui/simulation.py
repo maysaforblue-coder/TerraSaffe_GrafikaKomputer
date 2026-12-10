@@ -1,6 +1,5 @@
 
 import gi
-
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
 
@@ -30,14 +29,14 @@ def create_simulation_page(stack):
 
     scroll = Gtk.ScrolledWindow()
     scroll.set_policy(
-        Gtk.PolicyType.NEVER,
+        Gtk.PolicyType.AUTOMATIC,
         Gtk.PolicyType.AUTOMATIC
     )
     outer.pack_start(scroll, True, True, 0)
 
     page = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=14
+        spacing=12
     )
     page.get_style_context().add_class("page")
     scroll.add(page)
@@ -58,12 +57,9 @@ def create_simulation_page(stack):
     top.pack_start(back, False, False, 0)
     page.pack_start(top, False, False, 0)
 
-    page.pack_start(
-        make_label("Simulasi Kondisi Lingkungan", "heading"),
-        False,
-        False,
-        0
-    )
+    heading_lbl = make_label("Simulasi Kondisi Lingkungan", "heading")
+    heading_lbl.set_line_wrap(True)
+    page.pack_start(heading_lbl, False, False, 0)
 
     # Nilai awal parameter
     values = get_default_values()
@@ -78,7 +74,7 @@ def create_simulation_page(stack):
 
     content = Gtk.Box(
         orientation=Gtk.Orientation.HORIZONTAL,
-        spacing=16
+        spacing=14
     )
     page.pack_start(content, True, True, 0)
 
@@ -97,7 +93,9 @@ def create_simulation_page(stack):
     )
 
     scene = Gtk.DrawingArea()
-    scene.set_size_request(680, 450)
+    scene.set_size_request(560, 340)
+    scene.set_hexpand(True)
+    scene.set_vexpand(True)
 
     scene.connect(
         "draw",
@@ -117,9 +115,9 @@ def create_simulation_page(stack):
     # Panel kanan
     right = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
-    right.set_size_request(380, -1)
+    right.set_size_request(340, -1)
     right.get_style_context().add_class("panel")
 
     score_lbl = make_label("—", "metric-value")
@@ -133,7 +131,7 @@ def create_simulation_page(stack):
     # Panel parameter
     param_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
 
     param_box.pack_start(
@@ -246,7 +244,7 @@ def create_simulation_page(stack):
     # Container panel mitigasi
     mitigation_box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12
+        spacing=10
     )
 
     mitigation_box.set_no_show_all(True)

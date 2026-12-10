@@ -128,17 +128,14 @@ def _draw_land_use(ctx, land_score, land_index, surf_y, flow):
 
 
 def _draw_rain(ctx, rain_level, phase, active):
-    """Menggambar hujan yang tersebar dari batas atas hingga bawah area langit."""
+    """Menggambar hujan yang tersebar penuh di area visualisasi saat simulasi aktif."""
     if not active:
         return
 
     level = max(1.0, min(5.0, float(rain_level)))
-    count = int(34 + (level - 1.0) * 27)
+    count = int(42 + (level - 1.0) * 32)
     length = 13.0 + (level - 1.0) * 3.5
     opacity = min(0.88, 0.38 + (level - 1.0) * 0.12)
-
-    # Posisi awal tetes hujan disebar merata dari y=0 sampai y=600.
-    # Jadi hujan sudah muncul dari batas paling atas area visualisasi.
     vertical_spacing = 600.0 / count
 
     ctx.save()
@@ -213,12 +210,8 @@ def _draw_scene(ctx, st, active):
     ctx.paint()
 
     # Elemen langit: matahari diam dan awan bergerak perlahan.
-    # Latar pegunungan dihapus agar fokus visual berada pada lereng.
     _draw_sun(ctx)
     _draw_clouds(ctx, st["cloud_phase"])
-
-    # Hujan digambar di belakang lereng agar hanya terlihat pada area langit.
-    _draw_rain(ctx, st["curah_hujan"], st["phase"], st["running"])
 
     # Nilai kemiringan 1 menghasilkan permukaan benar-benar datar.
     # Semakin tinggi nilainya, semakin tinggi sisi kanan lereng.
@@ -237,21 +230,16 @@ def _draw_scene(ctx, st, active):
     ]
     soil_rgb = soil_colors[max(0, min(4, int(round(soil)) - 1))]
 
-    # Batuan dasar & massa tanah utuh
-    _polygon(ctx, [
-        (-80, surf_y(-80) + 135), (1080, surf_y(1080) + 135),
-        (1080, 650), (-80, 650)
-    ], (0.28, 0.24, 0.21))
-
+    # Lapisan tanah utama (cokelat muda/sesuai jenis tanah) menutup sampai batas bawah 600
     _polygon(ctx, [
         (-80, surf_y(-80)),
         (1080, surf_y(1080)),
-        (1080, surf_y(1080) + thickness + 130),
-        (-80, surf_y(-80) + thickness + 130),
+        (1080, 600),
+        (-80, 600),
     ], soil_rgb)
 
     # BAGIANNYA MAYSA: Drainase digambar sebelum lapisan hijau atas agar ujung atasnya
-    # berada di belakang permukaan tanah hijau.
+    # berada di balik permukaan tanah hijau dan ujung bawahnya tidak menonjol keluar.
     drain_active = st.get("mitigation_mode", "none") in ("drainage", "both")
     draw_drainage(ctx, surf_y, enabled=drain_active, flow_phase=st.get("drain_flow_phase", 0.0))
 
@@ -284,6 +272,8 @@ def _draw_scene(ctx, st, active):
         anim_progress=st.get("veg_anim_progress", 1.0),
     )
 
+    # Hujan digambar paling depan agar terlihat di atas lereng, vegetasi, dan drainase.
+    _draw_rain(ctx, st["curah_hujan"], st["phase"], st["running"])
 
 
 class SceneAnimator:
@@ -360,8 +350,10 @@ class SceneAnimator:
         if not self.running:
             return
 
+        safe_dt = min(float(dt), 0.05)
+
         # Perubahan bentuk lereng mengikuti target parameter secara bertahap.
-        rate = min(1.0, dt * 3.5)
+        rate = min(1.0, safe_dt * 3.5)
         for k in (
             "kedalaman_tanah",
             "curah_hujan",
@@ -372,30 +364,30 @@ class SceneAnimator:
             self.cur[k] += (self.dst[k] - self.cur[k]) * rate
 
         # Awan memiliki fase dan kecepatan sendiri, tidak mengikuti intensitas hujan.
-        self.cloud_phase += 20.0 * dt
+        self.cloud_phase += 20.0 * safe_dt
 
         # Hanya kategori Sangat Tinggi yang mengaktifkan pergeseran massa tanah.
         if self.active:
-            self.flow = (self.flow + self.flow_speed * dt) % 1080.0
+            self.flow = (self.flow + self.flow_speed * safe_dt) % 1080.0
         else:
             self.flow = 0.0
 
         # BAGIANNYA MAYSA: Animasi kemunculan vegetasi & aliran air drainase
         veg_target = 1.0 if self.mitigation_mode in ("vegetation", "both") else 0.0
-        self.veg_anim_progress += (veg_target - self.veg_anim_progress) * min(1.0, dt * 4.0)
+        self.veg_anim_progress += (veg_target - self.veg_anim_progress) * min(1.0, safe_dt * 4.0)
 
         if self.mitigation_mode in ("drainage", "both"):
-            self.drain_flow_phase = (self.drain_flow_phase + dt * 0.65) % 1.0
+            self.drain_flow_phase = (self.drain_flow_phase + safe_dt * 0.65) % 1.0
 
         # Kecepatan hujan mengikuti nilai curah hujan yang dipilih pengguna.
         rain_speed = 45.0 + max(0.0, self.cur["curah_hujan"] - 1.0) * 85.0
-        self.phase = (self.phase + rain_speed * dt) % 600.0
+        self.phase = (self.phase + rain_speed * safe_dt) % 600.0
 
     def draw(self, ctx, width, height):
         if width <= 0 or height <= 0:
             return
         ctx.save()
-        # Pertahankan rasio 1000:600 agar ilustrasi tidak melebar atau gepeng.
+        # Pertahankan rasio 1000:600 agar ilustrasi tetap landscape dan tidak gepeng.
         scale = min(width / 1000.0, height / 600.0)
         offset_x = (width - 1000.0 * scale) / 2.0
         offset_y = (height - 600.0 * scale) / 2.0

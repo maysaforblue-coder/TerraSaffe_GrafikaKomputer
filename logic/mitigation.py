@@ -12,14 +12,11 @@ MITIGATION_OPTIONS = [
     (MITIGATION_BOTH, "Vegetasi & Drainase"),
 ]
 
-
 def has_vegetation(mode: str) -> bool:
     return mode in (MITIGATION_VEGETATION, MITIGATION_BOTH)
 
-
 def has_drainage(mode: str) -> bool:
     return mode in (MITIGATION_DRAINAGE, MITIGATION_BOTH)
-
 
 def apply_mitigation(base_values: dict, base_score: float, mode: str) -> dict:
     baseline = max(1.0, float(base_score))

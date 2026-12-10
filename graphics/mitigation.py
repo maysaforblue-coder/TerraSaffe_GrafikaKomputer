@@ -1,11 +1,13 @@
 import math
 import cairo
 
+
 def _draw_circles(ctx, items, rgb):
     ctx.set_source_rgb(*rgb)
     for dx, dy, r in items:
         ctx.arc(dx, dy, r, 0, math.tau)
     ctx.fill()
+
 
 def _draw_mini_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.13, 0.37, 0.19)):
     ctx.save()
@@ -18,6 +20,7 @@ def _draw_mini_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.13, 0.37, 0.19)):
 
     _draw_circles(ctx, [(0, -23, 13.5), (-8.5, -17, 9.5), (8.5, -17, 9.5)], canopy_rgb)
     ctx.restore()
+
 
 def _draw_mini_shrub(ctx, x, y, scale=1.0):
     ctx.save()
@@ -41,16 +44,15 @@ def _draw_mini_plant(ctx, x, y, scale=1.0):
     _draw_circles(ctx, [(-4.5, -11, 5.0), (4.5, -13.5, 5.0)], (0.46, 0.68, 0.26))
     ctx.restore()
 
+
 def _wrap_x(x, span=1080.0):
     return -40.0 + ((x + 40.0) % span)
 
 
 def draw_added_vegetation(ctx, surf_y, flow=0.0, enabled=False, anim_progress=1.0):
-    """
-    Vegetasi tambahan campuran (pohon, semak, tumbuhan) lebih rapat & rapi
-    mengikuti garis permukaan lereng surf_y(x).
-    """
-    if not enabled and anim_progress <= 0.01:
+    # Vegetasi tambahan di permukaan lereng
+    progress = max(0.0, min(1.0, float(anim_progress)))
+    if not enabled and progress <= 0.01:
         return
 
     scale = max(0.0, min(1.0, anim_progress if enabled else 1.0 - anim_progress))
@@ -132,22 +134,20 @@ def _draw_single_drain(ctx, x_top, y_top, x_bot, y_bot, flow_phase=0.0):
 
     ctx.restore()
 
-
 def draw_drainage(ctx, surf_y, enabled=False, flow_phase=0.0):
     if not enabled:
         return
 
     drains = [
-        (235.0, 35.0, 620.0),
-        (515.0, 315.0, 620.0),
-        (795.0, 595.0, 620.0),
+        (235.0, 35.0, 700.0),
+        (515.0, 315.0, 700.0),
+        (795.0, 595.0, 700.0),
     ]
 
     for x_top, x_bot, y_bot in drains:
         # Mulai tepat di bawah lapisan rumput atas (surf_y + 12) agar tampak di balik permukaan
         y_top = surf_y(x_top) + 12.0
         _draw_single_drain(ctx, x_top, y_top, x_bot, y_bot, flow_phase=flow_phase)
-
 
 def draw_mitigation_overlay(
     ctx,

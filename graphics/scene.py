@@ -1,7 +1,6 @@
 import math
 import cairo
 
-# BAGIANNYA MAYSA: Import fungsi gambar drainase & vegetasi tambahan dari graphics/mitigation.py
 from graphics.mitigation import draw_drainage, draw_added_vegetation
 from graphics.hierarchy import SceneNode
 
@@ -14,6 +13,45 @@ def _polygon(ctx, points, color):
     ctx.close_path()
     ctx.set_source_rgb(*color)
     ctx.fill()
+
+
+def _draw_rocks(ctx, surf_y, flow=0.0):
+    """Menggambar batu di dalam lapisan tanah dengan gerak yang sama seperti tanah."""
+    # base_x = posisi awal batu, depth_offset = kedalaman dari permukaan,
+    # scale = ukuran batu. Jarak antarposisi dibuat tetap agar batu tidak bertabrakan.
+    rocks = [
+        (175, 66, 1.80),
+        (365, 88, 0.85),
+        (590, 99, 1.10),
+        (830, 110, 2.55),
+    ]
+
+    for base_x, depth_offset, scale in rocks:
+        # Semua batu memakai flow yang sama dengan tekstur tanah dan objek lahan.
+        # Ketika keluar dari kiri, modulo membuatnya muncul kembali dari kanan.
+        x = _slope_wrap(base_x - flow)
+        # Batu tetap tertanam pada kedalaman yang sama di bawah permukaan tanah.
+        y = surf_y(x) + depth_offset
+
+        # Bentuk utama batu.
+        _polygon(ctx, [
+            (x - 22 * scale, y + 4 * scale),
+            (x - 19 * scale, y - 7 * scale),
+            (x - 8 * scale, y - 15 * scale),
+            (x + 8 * scale, y - 14 * scale),
+            (x + 21 * scale, y - 4 * scale),
+            (x + 18 * scale, y + 7 * scale),
+            (x + 3 * scale, y + 11 * scale),
+            (x - 13 * scale, y + 9 * scale),
+        ], (0.38, 0.39, 0.36))
+
+        # Sisi terang untuk memberi kesan bentuk batu.
+        _polygon(ctx, [
+            (x - 16 * scale, y - 6 * scale),
+            (x - 7 * scale, y - 13 * scale),
+            (x + 5 * scale, y - 12 * scale),
+            (x - 2 * scale, y - 5 * scale),
+        ], (0.57, 0.57, 0.51))
 
 
 def _draw_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.15, 0.36, 0.21)):
@@ -266,6 +304,11 @@ def _draw_scene(ctx, st, active):
         (1080, 600),
         (-80, 600),
     ], soil_rgb)
+
+    # Batu besar berada di dalam lapisan tanah untuk jenis tanah dengan skor 4.
+    # Saat longsor, batu ikut bergeser bersama flow lapisan tanah.
+    if int(round(soil)) == 4:
+        _draw_rocks(ctx, surf_y, flow)
 
     # BAGIANNYA MAYSA: Drainase digambar sebelum lapisan hijau atas agar ujung atasnya
     # berada di balik permukaan tanah hijau dan ujung bawahnya tidak menonjol keluar.

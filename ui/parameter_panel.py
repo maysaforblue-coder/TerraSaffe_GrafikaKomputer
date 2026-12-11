@@ -1,4 +1,3 @@
-
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -42,6 +41,8 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
     panel.set_margin_end(10)
 
     combo_boxes = {}
+    combo_curah = None
+    rainfall_categories = PARAMETERS["curah_hujan"]["kategori"]
 
     grid = Gtk.Grid()
     grid.set_column_spacing(12)
@@ -50,41 +51,40 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
     panel.pack_start(grid, False, False, 0)
 
     # =====================================
-    # PARAMETER CURAH HUJAN
+    # MEMBUAT SEMUA PARAMETER SESUAI URUTAN
     # =====================================
 
-    rainfall_data = PARAMETERS["curah_hujan"]
-
-    label_curah = Gtk.Label(
-        label=f"{rainfall_data['nama']} · "
-              f"{rainfall_data['bobot'] * 100:.0f}%"
-    )
-
-    label_curah.set_xalign(0)
-    label_curah.get_style_context().add_class("parameter-label")
-
-    combo_curah = Gtk.ComboBoxText()
-    combo_curah.get_style_context().add_class("combo")
-    combo_curah.set_hexpand(True)
-
-    rainfall_categories = rainfall_data["kategori"]
-
-    active_index = 0
-
-    for index, (category, score) in enumerate(rainfall_categories):
-        combo_curah.append_text(
-            f"{category} — Skor {score}"
+    for row, (key, data) in enumerate(PARAMETERS.items()):
+        title = Gtk.Label(
+            label=f"{data['nama']} · "
+                  f"{data['bobot'] * 100:.0f}%"
         )
 
-        if score == rainfall_score:
-            active_index = index
+        title.set_xalign(0)
+        title.get_style_context().add_class("parameter-label")
 
-    combo_curah.set_active(active_index)
+        combo = Gtk.ComboBoxText()
+        combo.get_style_context().add_class("combo")
+        combo.set_hexpand(True)
 
-    combo_boxes["curah_hujan"] = combo_curah
+        active_index = 0
 
-    grid.attach(label_curah, 0, 0, 1, 1)
-    grid.attach(combo_curah, 1, 0, 1, 1)
+        for index, (category, score) in enumerate(data["kategori"]):
+            combo.append_text(
+                f"{category} — Skor {score}"
+            )
+
+            if score == values[key]:
+                active_index = index
+
+        combo.set_active(active_index)
+        combo_boxes[key] = combo
+
+        if key == "curah_hujan":
+            combo_curah = combo
+
+        grid.attach(title, 0, row, 1, 1)
+        grid.attach(combo, 1, row, 1, 1)
 
     # Informasi rata-rata data BPS
     tahun_text = ", ".join(rainfall_years)
@@ -102,6 +102,9 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
     )
 
     def perbarui_informasi_curah_hujan():
+        if combo_curah is None:
+            return
+
         index = combo_curah.get_active()
 
         if index < 0:
@@ -118,48 +121,6 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
         )
 
     # =====================================
-    # PARAMETER LINGKUNGAN LAINNYA
-    # =====================================
-
-    row = 1
-
-    for key, data in PARAMETERS.items():
-
-        if key == "curah_hujan":
-            continue
-
-        title = Gtk.Label(
-            label=f"{data['nama']} · "
-                  f"{data['bobot'] * 100:.0f}%"
-        )
-
-        title.set_xalign(0)
-        title.get_style_context().add_class("parameter-label")
-
-        combo = Gtk.ComboBoxText()
-        combo.get_style_context().add_class("combo")
-
-        active_index = 0
-
-        for index, (category, score) in enumerate(data["kategori"]):
-            combo.append_text(
-                f"{category} — Skor {score}"
-            )
-
-            if score == values[key]:
-                active_index = index
-
-        combo.set_active(active_index)
-        combo.set_hexpand(True)
-
-        combo_boxes[key] = combo
-
-        grid.attach(title, 0, row, 1, 1)
-        grid.attach(combo, 1, row, 1, 1)
-
-        row += 1
-
-    # =====================================
     # MENGAMBIL SEMUA NILAI PARAMETER
     # =====================================
 
@@ -167,7 +128,6 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
         result = dict(values)
 
         for key, combo in combo_boxes.items():
-
             index = combo.get_active()
 
             if index >= 0:
@@ -193,4 +153,3 @@ def create_parameter_panel(on_parameter_changed, initial_values=None):
     on_parameter_changed(get_values())
 
     return panel
-

@@ -3,16 +3,8 @@ import cairo
 
 from graphics.hierarchy import SceneNode
 
-
-def _draw_circles(ctx, items, rgb):
-    ctx.set_source_rgb(*rgb)
-    for dx, dy, r in items:
-        ctx.arc(dx, dy, r, 0, math.tau)
-    ctx.fill()
-
-
 def _draw_mini_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.13, 0.37, 0.19)):
-    """Pohon mitigasi: batang dan tiga bagian tajuk tersusun hierarkis."""
+    #Pohon mitigasi: batang dan tiga bagian tajuk tersusun hierarkis.
     def draw_trunk(c):
         c.set_source_rgb(0.33, 0.21, 0.13)
         c.rectangle(-3.0, -16, 6.0, 16)
@@ -33,7 +25,7 @@ def _draw_mini_tree(ctx, x, y, scale=1.0, canopy_rgb=(0.13, 0.37, 0.19)):
 
 
 def _draw_mini_shrub(ctx, x, y, scale=1.0):
-    """Semak mitigasi dengan tiga komponen tajuk di bawah satu node induk."""
+    #Semak mitigasi dengan tiga komponen tajuk di bawah satu node induk.
     shrub = SceneNode(x, y, scale)
     for dx, dy, radius in [(-7.0, -3.0, 8.0), (0.0, -7.5, 9.8), (7.0, -3.0, 8.0)]:
         def draw_part(c, px=dx, py=dy, r=radius):
@@ -45,7 +37,7 @@ def _draw_mini_shrub(ctx, x, y, scale=1.0):
 
 
 def _draw_mini_plant(ctx, x, y, scale=1.0):
-    """Tanaman mitigasi: batang menjadi induk visual bagi dua daun."""
+    #Tanaman mitigasi: batang menjadi induk visual bagi dua daun.
     def draw_stem(c):
         c.set_line_width(2.2)
         c.set_source_rgb(0.20, 0.42, 0.17)
@@ -65,10 +57,8 @@ def _draw_mini_plant(ctx, x, y, scale=1.0):
     leaves.add_child(SceneNode(draw=lambda c: draw_leaf(c, 4.5, -13.5)))
     plant.render(ctx)
 
-
 def _wrap_x(x, span=1080.0):
     return -40.0 + ((x + 40.0) % span)
-
 
 def draw_added_vegetation(ctx, surf_y, flow=0.0, enabled=False, anim_progress=1.0):
     # Vegetasi tambahan di permukaan lereng
@@ -84,7 +74,7 @@ def draw_added_vegetation(ctx, surf_y, flow=0.0, enabled=False, anim_progress=1.
         x = _wrap_x(8.0 + i * 28.5 - flow)
         y = surf_y(x)
         kind = i % 3
-        if kind == 0:
+        if kind == 0: 
             _draw_mini_tree(
                 ctx,
                 x,
@@ -102,8 +92,8 @@ def _draw_single_drain(ctx, x_top, y_top, x_bot, y_bot, flow_phase=0.0):
     ctx.save()
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
 
-    # Selubung saluran yang lembut (tidak terlalu mencolok)
-    ctx.set_source_rgba(0.76, 0.82, 0.85, 0.65)
+    # Selubung saluran yang lembut 
+    ctx.set_source_rgba(0.76, 0.82, 0.85, 0.65) #abu abu kebiruan
     ctx.set_line_width(11.0)
     ctx.move_to(x_top, y_top)
     ctx.line_to(x_bot, y_bot)
